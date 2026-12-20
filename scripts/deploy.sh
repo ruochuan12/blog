@@ -30,17 +30,23 @@ else
 	git commit -m "Release $VERSION"
 fi
 
-# 推送依赖 secrets.TOKEN_GITHUB，缺失时 git 只会返回 128，这里提前给出明确提示
-if [ -z "${GITHUB_TOKEN:-}" ]; then
-	echo "错误：环境变量 GITHUB_TOKEN 为空，无法推送到 ruochuan12/ruochuan12.github.io" >&2
-	echo "请在仓库 Settings -> Secrets and variables -> Actions 中配置 TOKEN_GITHUB，" >&2
-	echo "该 token 需要对 ruochuan12/ruochuan12.github.io 有 Contents: Read and write 权限。" >&2
+# 推送使用 SSH deploy key（添加在 ruochuan12/ruochuan12.github.io 的 Settings -> Deploy keys，需勾选 Allow write access）
+SSH_KEY_PATH="${SSH_KEY_PATH:-$HOME/.ssh/blog_deploy_key}"
+
+if [ ! -f "$SSH_KEY_PATH" ]; then
+	echo "错误：找不到 SSH 私钥 $SSH_KEY_PATH，无法推送到 ruochuan12/ruochuan12.github.io" >&2
+	echo "本地部署：把 deploy key 私钥放到 $SSH_KEY_PATH，或用 SSH_KEY_PATH=... 指定路径。" >&2
+	echo "CI 部署：在仓库 Secrets 中配置 SSH_DEPLOY_KEY（私钥内容），workflow 会写入 $SSH_KEY_PATH。" >&2
 	exit 1
 fi
 
+# 默认忽略 ~/.ssh/config，确保本地和 CI 都只用这把 deploy key（需要 ProxyCommand 等自定义配置时用 SSH_CONFIG_FILE 指定）
+SSH_CONFIG_FILE="${SSH_CONFIG_FILE:-/dev/null}"
+
+export GIT_SSH_COMMAND="ssh -F ${SSH_CONFIG_FILE} -i ${SSH_KEY_PATH} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+
 # 如果发布到 https://ruochuan12.github.io
-# git push -f git@github.com:ruochuan12/ruochuan12.github.io.git master
-git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/ruochuan12/ruochuan12.github.io.git" master
+git push -f git@github.com:ruochuan12/ruochuan12.github.io.git master
 
 # 暂时手动同步，直接push不会自动部署
 # git remote add origin https://ruochuan12:${GITEE_TOKEN}@gitee.com/lxchuan12/lxchuan12.git

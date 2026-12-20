@@ -55,22 +55,24 @@ jobs:
                   pnpm run build
 
             # PR 只做构建校验，不发布，避免把 PR 内容推到线上
-            - name: 检查部署 token
+            - name: 配置 SSH deploy key
               if: github.event_name != 'pull_request'
               env:
-                  GITHUB_TOKEN: ${{secrets.TOKEN_GITHUB}}
+                  SSH_DEPLOY_KEY: ${{secrets.SSH_DEPLOY_KEY}}
               run: |-
-                  if [ -z "$GITHUB_TOKEN" ]; then
-                    echo "::error::仓库 Secrets 中缺少 TOKEN_GITHUB，无法推送到 ruochuan12/ruochuan12.github.io"
-                    echo "请在 Settings -> Secrets and variables -> Actions 中配置 TOKEN_GITHUB，并确保它对该仓库有 Contents: Read and write 权限"
+                  if [ -z "$SSH_DEPLOY_KEY" ]; then
+                    echo "::error::仓库 Secrets 中缺少 SSH_DEPLOY_KEY，无法推送到 ruochuan12/ruochuan12.github.io"
+                    echo "请在 Settings -> Secrets and variables -> Actions 中配置 SSH_DEPLOY_KEY（ruochuan12.github.io 仓库 deploy key 的私钥）"
                     exit 1
                   fi
+                  mkdir -p ~/.ssh
+                  printf '%s\n' "$SSH_DEPLOY_KEY" > ~/.ssh/blog_deploy_key
+                  chmod 600 ~/.ssh/blog_deploy_key
 
             - name: 部署文档
               if: github.event_name != 'pull_request'
               env:
                   NODE_OPTIONS: --max_old_space_size=8192
-                  GITHUB_TOKEN: ${{secrets.TOKEN_GITHUB}}
                   SKIP_BUILD: '1'
               run: |-
                   bash ./scripts/deploy.sh
