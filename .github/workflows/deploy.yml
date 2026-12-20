@@ -28,14 +28,14 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@v6
               with:
                   fetch-depth: 0
                   # 如果你文档需要 Git 子模块，取消注释下一行
                   # submodules: true
 
             - name: 安装 pnpm
-              uses: pnpm/action-setup@v4
+              uses: pnpm/action-setup@v6
               with:
                   version: 9
                   run_install: |
@@ -43,7 +43,7 @@ jobs:
                         args: [--no-frozen-lockfile]
 
             - name: 设置 Node.js
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@v6
               with:
                   node-version: 18.x
                   cache: pnpm
@@ -51,6 +51,26 @@ jobs:
             - name: 构建文档
               env:
                   NODE_OPTIONS: --max_old_space_size=8192
+              run: |-
+                  pnpm run build
+
+            # PR 只做构建校验，不发布，避免把 PR 内容推到线上
+            - name: 检查部署 token
+              if: github.event_name != 'pull_request'
+              env:
                   GITHUB_TOKEN: ${{secrets.TOKEN_GITHUB}}
               run: |-
-                  pnpm run deploy
+                  if [ -z "$GITHUB_TOKEN" ]; then
+                    echo "::error::仓库 Secrets 中缺少 TOKEN_GITHUB，无法推送到 ruochuan12/ruochuan12.github.io"
+                    echo "请在 Settings -> Secrets and variables -> Actions 中配置 TOKEN_GITHUB，并确保它对该仓库有 Contents: Read and write 权限"
+                    exit 1
+                  fi
+
+            - name: 部署文档
+              if: github.event_name != 'pull_request'
+              env:
+                  NODE_OPTIONS: --max_old_space_size=8192
+                  GITHUB_TOKEN: ${{secrets.TOKEN_GITHUB}}
+                  SKIP_BUILD: '1'
+              run: |-
+                  bash ./scripts/deploy.sh
