@@ -207,6 +207,10 @@ export default defineConfig({
 				text: "友链",
 				items: [
 					{
+						text: "造梦橱窗，让好作品被更多人看见",
+						link: "https://zm94.com"
+					},
+					{
 						text: "程序员指北 koala",
 						link: "http://www.inode.club",
 					},
