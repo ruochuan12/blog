@@ -15,6 +15,9 @@ fi
 # cd docs/.vuepress/dist
 cd doc_build
 
+# GitHub Pages 默认走 Jekyll，会跳过 _ 开头的文件（如 create-vue/examples/__dirname.html）
+touch .nojekyll
+
 # 如果是发布到自定义域名
 # echo 'www.lxchuan12.cn' > CNAME
 # echo 'ruochuan12.github.io' > CNAME
@@ -46,7 +49,17 @@ SSH_CONFIG_FILE="${SSH_CONFIG_FILE:-/dev/null}"
 export GIT_SSH_COMMAND="ssh -F ${SSH_CONFIG_FILE} -i ${SSH_KEY_PATH} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
 
 # 如果发布到 https://ruochuan12.github.io
-git push -f git@github.com:ruochuan12/ruochuan12.github.io.git master
+# 站点仓库是纯构建产物，保持单提交历史，所以仍需 force push；
+# 但先用 ls-remote 取远端当前提交作为 lease，远端被别人改过时推送会被拒绝，而不是直接覆盖
+git remote add origin git@github.com:ruochuan12/ruochuan12.github.io.git
+REMOTE_SHA=$(git ls-remote origin master | cut -f1)
+
+if [ -n "$REMOTE_SHA" ]; then
+	git push --force-with-lease=master:"$REMOTE_SHA" origin master
+else
+	# 远端还没有 master（空仓库）时没有可 lease 的提交
+	git push origin master
+fi
 
 # 暂时手动同步，直接push不会自动部署
 # git remote add origin https://ruochuan12:${GITEE_TOKEN}@gitee.com/lxchuan12/lxchuan12.git
